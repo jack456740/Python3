@@ -1,3 +1,6 @@
+import heapq
+import itertools
+from collections import deque
 import numpy as np
 from .graph import Cell
 from .utils import trace_path
@@ -32,7 +35,29 @@ def depth_first_search(graph, start, goal):
     """
     graph.init_graph()  # Make sure all the node values are reset.
 
-    """TODO (P3): Implement DFS (optional)."""
+    start_node = graph.nodes[start.j][start.i]
+    start_node.distance = 0
+    stack = [start_node]
+
+    while stack:
+        node = stack.pop()
+        cell = node.cell
+        if node.visited:
+            continue
+        node.visited = True
+        graph.visited_cells.append(Cell(cell.i, cell.j))
+
+        if cell.i == goal.i and cell.j == goal.j:
+            return trace_path(cell, graph)
+
+        for nbr in graph.find_neighbors(cell.i, cell.j):
+            nbr_node = graph.nodes[nbr.j][nbr.i]
+            if nbr_node.visited or graph.check_collision(nbr.i, nbr.j):
+                continue
+            # Last parent assigned before expansion wins for DFS; that is fine.
+            nbr_node.parent = node
+            nbr_node.distance = node.distance + 1
+            stack.append(nbr_node)
 
     # If no path was found, return an empty list.
     return []
@@ -47,7 +72,27 @@ def breadth_first_search(graph, start, goal):
     """
     graph.init_graph()  # Make sure all the node values are reset.
 
-    """TODO (P3): Implement BFS."""
+    start_node = graph.nodes[start.j][start.i]
+    start_node.distance = 0
+    start_node.visited = True
+    queue = deque([start_node])
+
+    while queue:
+        node = queue.popleft()
+        cell = node.cell
+        graph.visited_cells.append(Cell(cell.i, cell.j))
+
+        if cell.i == goal.i and cell.j == goal.j:
+            return trace_path(cell, graph)
+
+        for nbr in graph.find_neighbors(cell.i, cell.j):
+            nbr_node = graph.nodes[nbr.j][nbr.i]
+            if nbr_node.visited or graph.check_collision(nbr.i, nbr.j):
+                continue
+            nbr_node.visited = True  # Mark when discovered so cells are queued once.
+            nbr_node.parent = node
+            nbr_node.distance = node.distance + 1
+            queue.append(nbr_node)
 
     # If no path was found, return an empty list.
     return []
@@ -62,7 +107,37 @@ def a_star_search(graph, start, goal):
     """
     graph.init_graph()  # Make sure all the node values are reset.
 
-    """TODO (P3): Implement A*."""
+    def heuristic(i, j):
+        # Manhattan distance: admissible and consistent on a 4-connected grid.
+        return abs(i - goal.i) + abs(j - goal.j)
+
+    start_node = graph.nodes[start.j][start.i]
+    start_node.distance = 0
+    counter = itertools.count()  # Tie-breaker so heap never compares Nodes.
+    open_heap = [(heuristic(start.i, start.j), next(counter), start_node)]
+
+    while open_heap:
+        _, _, node = heapq.heappop(open_heap)
+        cell = node.cell
+        if node.visited:
+            continue  # Stale heap entry.
+        node.visited = True
+        graph.visited_cells.append(Cell(cell.i, cell.j))
+
+        if cell.i == goal.i and cell.j == goal.j:
+            return trace_path(cell, graph)
+
+        for nbr in graph.find_neighbors(cell.i, cell.j):
+            nbr_node = graph.nodes[nbr.j][nbr.i]
+            if nbr_node.visited or graph.check_collision(nbr.i, nbr.j):
+                continue
+            new_dist = node.distance + 1
+            if new_dist < nbr_node.distance:
+                nbr_node.distance = new_dist
+                nbr_node.parent = node
+                f = new_dist + heuristic(nbr.i, nbr.j)
+                heapq.heappush(open_heap, (f, next(counter), nbr_node))
 
     # If no path was found, return an empty list.
     return []
+
